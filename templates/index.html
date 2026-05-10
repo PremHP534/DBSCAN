@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DBSCAN Clustering</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            color: white;
+        }
+        .header {
+            text-align: center;
+            padding: 40px 20px 20px;
+        }
+        .header h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #a78bfa, #60a5fa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .header p { color: #94a3b8; margin-top: 8px; }
+        .container { max-width: 900px; margin: 30px auto; padding: 0 20px; }
+        .card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 24px;
+            backdrop-filter: blur(10px);
+        }
+        .card h2 { font-size: 1.2rem; color: #a78bfa; margin-bottom: 20px; }
+        .upload-area {
+            border: 2px dashed rgba(167,139,250,0.4);
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-area:hover { border-color: #a78bfa; background: rgba(167,139,250,0.05); }
+        .upload-area input { display: none; }
+        .upload-icon { font-size: 3rem; margin-bottom: 10px; }
+        .upload-text { color: #94a3b8; }
+        .file-name { margin-top: 10px; color: #a78bfa; font-weight: 600; }
+        .params { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+        .param-group label { display: block; color: #94a3b8; margin-bottom: 8px; font-size: 0.9rem; }
+        .param-group input {
+            width: 100%;
+            padding: 10px 14px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+        }
+        .param-group input:focus { outline: none; border-color: #a78bfa; }
+        .run-btn {
+            width: 100%;
+            padding: 14px;
+            margin-top: 24px;
+            background: linear-gradient(90deg, #a78bfa, #60a5fa);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.3s;
+        }
+        .run-btn:hover { opacity: 0.85; }
+        .run-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Stats - now 5 boxes */
+        .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+        .stat-box {
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .stat-box.clusters { background: rgba(96,165,250,0.15); border-color: rgba(96,165,250,0.3); }
+        .stat-box.core { background: rgba(34,197,94,0.15); border-color: rgba(34,197,94,0.3); }
+        .stat-box.border { background: rgba(251,191,36,0.15); border-color: rgba(251,191,36,0.3); }
+        .stat-box.noise { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.3); }
+        .stat-box.total { background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.3); }
+
+        .stat-value { font-size: 1.8rem; font-weight: 700; }
+        .stat-box.clusters .stat-value { color: #60a5fa; }
+        .stat-box.core .stat-value { color: #22c55e; }
+        .stat-box.border .stat-value { color: #fbbf24; }
+        .stat-box.noise .stat-value { color: #ef4444; }
+        .stat-box.total .stat-value { color: #a78bfa; }
+        .stat-label { font-size: 0.78rem; margin-top: 4px; color: #94a3b8; }
+
+        /* Point Type Table */
+        .table-wrap { overflow-x: auto; margin-top: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th {
+            background: rgba(167,139,250,0.2);
+            color: #a78bfa;
+            padding: 10px 14px;
+            text-align: left;
+        }
+        td { padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        tr:hover td { background: rgba(255,255,255,0.03); }
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .badge.Core { background: rgba(34,197,94,0.2); color: #22c55e; }
+        .badge.Border { background: rgba(251,191,36,0.2); color: #fbbf24; }
+        .badge.Noise { background: rgba(239,68,68,0.2); color: #ef4444; }
+
+        #chart { width: 100%; height: 500px; }
+        .error {
+            background: rgba(239,68,68,0.15);
+            border: 1px solid rgba(239,68,68,0.3);
+            border-radius: 10px;
+            padding: 14px;
+            color: #fca5a5;
+            margin-top: 16px;
+            display: none;
+        }
+        .results-section { display: none; }
+        .loading { text-align: center; padding: 20px; color: #a78bfa; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>🔬 DBSCAN Clustering</h1>
+    <p>Upload your dataset and discover hidden clusters using density-based analysis</p>
+</div>
+
+<div class="container">
+    <div class="card">
+        <h2>📁 Upload Dataset</h2>
+        <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+            <div class="upload-icon">📂</div>
+            <div class="upload-text">Click to upload your CSV file</div>
+            <div class="file-name" id="fileName">No file selected</div>
+            <input type="file" id="fileInput" accept=".csv" onchange="handleFile(event)">
+        </div>
+        <div class="params">
+            <div class="param-group">
+                <label>EPS (Neighborhood Radius)</label>
+                <input type="number" id="eps" value="0.5" step="0.1" min="0.1">
+            </div>
+            <div class="param-group">
+                <label>Min Samples (Core Points)</label>
+                <input type="number" id="minSamples" value="5" step="1" min="1">
+            </div>
+        </div>
+        <button class="run-btn" id="runBtn" onclick="runDBSCAN()" disabled>
+            🚀 Run DBSCAN Analysis
+        </button>
+        <div class="error" id="errorBox"></div>
+        <div class="loading" id="loading">⏳ Running DBSCAN analysis...</div>
+    </div>
+
+    <div class="results-section" id="resultsSection">
+
+        <!-- Stats -->
+        <div class="card">
+            <h2>📊 Results Summary</h2>
+            <div class="stats">
+                <div class="stat-box clusters">
+                    <div class="stat-value" id="statClusters">0</div>
+                    <div class="stat-label">Clusters Found</div>
+                </div>
+                <div class="stat-box core">
+                    <div class="stat-value" id="statCore">0</div>
+                    <div class="stat-label">Core Points</div>
+                </div>
+                <div class="stat-box border">
+                    <div class="stat-value" id="statBorder">0</div>
+                    <div class="stat-label">Border Points</div>
+                </div>
+                <div class="stat-box noise">
+                    <div class="stat-value" id="statNoise">0</div>
+                    <div class="stat-label">Noise Points</div>
+                </div>
+                <div class="stat-box total">
+                    <div class="stat-value" id="statPoints">0</div>
+                    <div class="stat-label">Total Points</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="card">
+            <h2>🗺️ Cluster Visualization</h2>
+            <div id="chart"></div>
+        </div>
+
+        <!-- Table -->
+        <div class="card">
+            <h2>📋 Point Classification Table</h2>
+            <div class="table-wrap">
+                <table id="pointTable">
+                    <thead>
+                        <tr>
+                            <th>Point</th>
+                            <th>X</th>
+                            <th>Y</th>
+                            <th>Cluster</th>
+                            <th>Type</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    let selectedFile = null;
+
+    function handleFile(event) {
+        selectedFile = event.target.files[0];
+        document.getElementById('fileName').textContent = selectedFile.name;
+        document.getElementById('runBtn').disabled = false;
+    }
+
+    async function runDBSCAN() {
+        if (!selectedFile) return;
+
+        const eps = document.getElementById('eps').value;
+        const minSamples = document.getElementById('minSamples').value;
+
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('errorBox').style.display = 'none';
+        document.getElementById('resultsSection').style.display = 'none';
+        document.getElementById('runBtn').disabled = true;
+
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+        formData.append('eps', eps);
+        formData.append('min_samples', minSamples);
+
+        try {
+            const response = await fetch('/run_dbscan', { method: 'POST', body: formData });
+            const data = await response.json();
+
+            if (data.error) {
+                document.getElementById('errorBox').textContent = '❌ ' + data.error;
+                document.getElementById('errorBox').style.display = 'block';
+            } else {
+                showResults(data);
+            }
+        } catch (err) {
+            document.getElementById('errorBox').textContent = '❌ Something went wrong!';
+            document.getElementById('errorBox').style.display = 'block';
+        }
+
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('runBtn').disabled = false;
+    }
+
+    function showResults(data) {
+        // Stats
+        document.getElementById('statClusters').textContent = data.n_clusters;
+        document.getElementById('statCore').textContent = data.n_core;
+        document.getElementById('statBorder').textContent = data.n_border;
+        document.getElementById('statNoise').textContent = data.n_noise;
+        document.getElementById('statPoints').textContent = data.x.length;
+
+        // Chart colors by type
+        const colors = data.point_types.map(t => {
+            if (t === 'Core') return '#22c55e';
+            if (t === 'Border') return '#fbbf24';
+            return '#ef4444';
+        });
+
+        const trace = {
+            x: data.x, y: data.y,
+            mode: 'markers', type: 'scatter',
+            marker: { color: colors, size: 12, opacity: 0.9 },
+            text: data.point_types.map((t, i) => `${t} | Cluster ${data.labels[i]}`),
+            hovertemplate: '%{text}<br>X: %{x}<br>Y: %{y}<extra></extra>'
+        };
+
+        const layout = {
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(255,255,255,0.03)',
+            font: { color: 'white' },
+            xaxis: { title: data.col_x, gridcolor: 'rgba(255,255,255,0.1)' },
+            yaxis: { title: data.col_y, gridcolor: 'rgba(255,255,255,0.1)' },
+            margin: { t: 20 }
+        };
+
+        Plotly.newPlot('chart', [trace], layout, { responsive: true });
+
+        // Table
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        data.x.forEach((x, i) => {
+            const cluster = data.labels[i] === -1 ? 'Noise' : `Cluster ${data.labels[i]}`;
+            tbody.innerHTML += `
+                <tr>
+                    <td>P${i+1}</td>
+                    <td>${x}</td>
+                    <td>${data.y[i]}</td>
+                    <td>${cluster}</td>
+                    <td><span class="badge ${data.point_types[i]}">${data.point_types[i]}</span></td>
+                </tr>`;
+        });
+
+        document.getElementById('resultsSection').style.display = 'block';
+    }
+</script>
+</body>
+</html>
